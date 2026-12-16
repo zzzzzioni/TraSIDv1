@@ -20,7 +20,7 @@ D=${1:?data: beauty|toys|sports|yelp}; S=${2:?seed}; OUT=${3:-runs}
 case "$D" in beauty|toys|sports) DEF_STEPS=8000 ;; yelp) DEF_STEPS=24000 ;; *) echo "unknown data $D"; exit 1 ;; esac
 STEPS=${STEPS:-$DEF_STEPS}; P_DIFF=${P_DIFF:-0.5}; EXTRA=${EXTRA:-}; PY=${PY:-python}
 export PYTHONPATH=. MASKGR_ATTENTION_IMPL=sdpa OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-export LD_LIBRARY_PATH=${CONDA_PREFIX:+$CONDA_PREFIX/lib:}${LD_LIBRARY_PATH:-}
+export USE_TF=0   # transformers is only used for small utilities; never load TensorFlow even if it is installed
 
 ARGS="--accum 4 --bs 512 --clip 1.0 --ema 0.0 --emb id --eval_last 1 --grid 1x1 --head both --lams 0,0.3,1,3 --lr 0.003 \
  --ptrans 0 --select mask --t1 0 --tau count --tdrop 0.0 --val_every 2000 --warmup 1000 --wd 0.001 --steps $STEPS \

@@ -28,12 +28,13 @@ All items are scored with one forward pass (target block = `[MASK]`). The rankin
 | `tools/hier.py` | SID prefix-tree forward kernel (keep-or-resample per depth, `S_l(t) = (1-t)^b_l`) and the SID head `item_logits`. |
 | `tools/trig_diff.py` | Training: `[MASK]` rows plus denoising rows, item-level softmax CE, `1/f` weights. Also validation, `best.pt` selection, and `--eval_only`. |
 | `tools/arms.py` | Encoder call, level (noise) embedding, SID index helpers. |
-| `tools/fastrain.py` | Loads `sequential.txt` and the SID table, builds the leave-one-out splits, and instantiates the MaskGR module from `configs/`. |
+| `tools/fastrain.py` | Loads `sequential.txt` and the SID table, builds the leave-one-out splits, and instantiates the MaskGR module from `configs/model.yaml`. |
 | `tools/prior.py` | Transition-count matrix from the training split, and Recall/NDCG. |
 | `tools/guidance_eval.py` | Scores val/test for every guidance weight and writes `guidance.json`. |
 | `scripts/run.sh` | One run end to end: train → eval → guidance grid → select `w`. |
 | `scripts/select_w.py` | Selects `w` on validation and prints test metrics (mean ± std over several runs). |
-| `src/`, `configs/` | MaskGR backbone (Snap Inc., see `LICENSE`). Trimmed to the modules and config files this pipeline actually loads; the code itself is unchanged. |
+| `src/` | MaskGR backbone (Snap Inc., see `LICENSE`): the masked-diffusion module, rotary Transformer encoder, and batch/label helpers. Trimmed to what this pipeline uses; the only edits are removed imports of the deleted training-infrastructure files. |
+| `configs/model.yaml` | The backbone config, resolved once from MaskGR's hydra experiment config (`discrete_diffusion_train`). |
 | `data/<dataset>/` | `sequential.txt` and `sids/flan-t5-xl_rkmeans_4_256.pt` for beauty, toys, sports and yelp. |
 
 `tools/*.py` also contain options from experiments that the final model does not use (for example `--frozen_prior`, `--corrupt`, `--selfcond`). `scripts/run.sh` passes the exact arguments of the reported model.
@@ -59,7 +60,7 @@ Tested with Python 3.10 and PyTorch 2.6.0 (CUDA 12.4) on one NVIDIA RTX A6000 (4
 pip install -r requirements.txt
 ```
 
-The default batch (512 × 4 accumulation) needs about 25–30 GB of GPU memory. `tensorflow`, `fastavro`, `gcsfs` and `pyarrow` are needed only because backbone modules import them at load time; no TFRecord or cloud data is read.
+The default batch (512 × 4 accumulation) needs about 25–30 GB of GPU memory.
 
 ## Run
 
@@ -108,4 +109,4 @@ Training on GPU is not bit-deterministic (bf16 autocast and atomic adds). A reru
 
 ## License
 
-`src/` and `configs/` come from MaskGR (Copyright (c) 2025 Snap Inc.). They are distributed for non-commercial research and instruction only; see `LICENSE` and `notices.txt`.
+`src/` and `configs/model.yaml` come from MaskGR (Copyright (c) 2025 Snap Inc.). They are distributed for non-commercial research and instruction only; see `LICENSE` and `notices.txt`.

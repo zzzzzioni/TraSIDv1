@@ -1,0 +1,71 @@
+# MaskGR backbone (DiscreteDiffusionModule) config, fully resolved from the original hydra configs
+# (configs/train.yaml + experiment=discrete_diffusion_train). Only the SID table path is left open: ${sid_path}.
+# Built by tools/fastrain.py:build_module. The optimizer / scheduler / loss / evaluator entries are required by the
+# module's constructor; training itself uses the loop in tools/trig_diff.py.
+_target_: src.experimental.modules.discrete_diffusion_module.DiscreteDiffusionModule
+codebooks:
+  _target_: torch.load
+  f: ${sid_path}
+num_hierarchies: 5
+vocab_size: 256
+embedding_dim: 128
+masking_token_id: 256
+padding_token_id: -1
+attend_to_padding: false
+model:
+  _target_: src.experimental.modules.rotary_position_encoding.RotaryTransformerEncoder
+  encoder_layer:
+    _target_: src.experimental.modules.rotary_position_encoding.RotaryTransformerEncoderLayer
+    d_model: 128
+    nhead: 8
+    dim_feedforward: 3072
+    dropout: 0.25
+    activation: gelu
+    batch_first: true
+    norm_first: true
+  num_layers: 8
+diffusion_config:
+  num_steps: 5
+  num_candidates: 10
+  inference_type: beam-search-generation
+  constrained_beam_refinement_steps: 10
+  constrained_beam_initial: generated
+  prune_generation_values: multi-step
+  noise_schedule: uniform
+  unmasking_type: top-prob
+  unmasking_temperature: 0.01
+  maskout_masking_token_prob_decoding: true
+  max_mask_fraction: 1.0
+loss_function:
+  _target_: src.components.loss_functions.FullBatchCrossEntropyLoss
+  contrastive_tau: 1.0
+  normalize: false
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 0.003
+  weight_decay: 0.001
+  eps: 1.0e-08
+  betas:
+  - 0.9
+  - 0.999
+  amsgrad: false
+scheduler:
+  _target_: src.components.scheduler.WarmupLinearScheduler
+  _partial_: true
+  warmup_steps: 10000
+  min_ratio: 0.3
+  scheduler_steps: 700000
+evaluator:
+  _target_: src.components.eval_metrics.SIDRetrievalEvaluator
+  top_k_list:
+  - 5
+  - 10
+  metrics:
+    ndcg:
+      _target_: src.components.eval_metrics.NDCG
+      _partial_: true
+    recall:
+      _target_: src.components.eval_metrics.Recall
+      _partial_: true
+use_rotary_position_encoding: true

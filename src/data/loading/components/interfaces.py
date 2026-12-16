@@ -6,7 +6,7 @@ import torch
 import transformers
 from torch.utils.data import IterableDataset
 
-from src.data.loading.components.iterators import RawDataIterator
+RawDataIterator = Any  # type alias only: the file-based data iterators are not part of this repo
 
 
 class BaseDatasetConfig:

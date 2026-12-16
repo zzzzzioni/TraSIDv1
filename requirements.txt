@@ -4,15 +4,7 @@ numpy==2.2.6
 scipy==1.15.3
 hydra-core==1.3.2
 omegaconf==2.3.0
+pyyaml==6.0.3
 lightning==2.6.6
-lightning-utilities==0.15.3
 torchmetrics==1.9.0
 transformers==4.44.2
-rich==14.3.3
-python-dotenv==1.2.4
-fsspec==2026.2.0
-# imported at load time by the MaskGR backbone modules (not used for this pipeline's data):
-pyarrow==24.0.0
-fastavro==1.12.2
-gcsfs==2026.2.0
-tensorflow==2.21.0
