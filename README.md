@@ -24,20 +24,16 @@ All items are scored with one forward pass (target block = `[MASK]`). The rankin
 
 | Path | What it is |
 |---|---|
-| `tools/trig.py` | `TrigHead`: the prior (transition counts `C`, learned `ρ = softmax(b)`, concentration `β`, trigger attention, weight `α`). Also `build()` (model + data) and `data_paths()`. |
-| `tools/hier.py` | SID prefix-tree forward kernel (keep-or-resample per depth, `S_l(t) = (1-t)^b_l`) and the SID head `item_logits`. |
-| `tools/trig_diff.py` | Training: `[MASK]` rows plus denoising rows, item-level softmax CE, `1/f` weights. Also validation, `best.pt` selection, and `--eval_only`. |
-| `tools/arms.py` | Encoder call, level (noise) embedding, SID index helpers. |
-| `tools/fastrain.py` | Loads `sequential.txt` and the SID table, builds the leave-one-out splits, and instantiates the MaskGR module from `configs/model.yaml`. |
-| `tools/prior.py` | Transition-count matrix from the training split, and Recall/NDCG. |
-| `tools/guidance_eval.py` | Scores val/test for every guidance weight and writes `guidance.json`. |
-| `scripts/run.sh` | One run end to end: train → eval → guidance grid → select `w`. |
+| `tools/model.py` | The model: SID head (`item_logits`), the trigger prior (`TriggerPrior`: transition counts `C`, learned `ρ = softmax(b)`, concentration `β`, trigger attention, weight `α`), the combined score (`slot_logits`), and `build_model`. |
+| `tools/noise.py` | The prefix-tree forward process `q_t(x_t | x_0)` used to corrupt the denoising rows (`TreeNoise`). |
+| `tools/train.py` | Training: `[MASK]` rows plus denoising rows, item-level cross-entropy with `1/f` weights, validation, and `best.pt` selection. |
+| `tools/evaluate.py` | Trigger-guided scores of `best.pt` for every `w`, on validation and test → `guidance.json`. |
+| `tools/data.py` | Leave-one-out splits from `sequential.txt`, batching, learning-rate schedule, and the MaskGR backbone from `configs/model.yaml`. |
+| `scripts/run.sh` | One run end to end: train → evaluate → select `w`. |
 | `scripts/select_w.py` | Selects `w` on validation and prints test metrics (mean ± std over several runs). |
 | `src/` | MaskGR backbone (Snap Inc., see `LICENSE`): the masked-diffusion module, rotary Transformer encoder, and batch/label helpers. Trimmed to what this pipeline uses; the only edits are removed imports of the deleted training-infrastructure files. |
 | `configs/model.yaml` | The backbone config, resolved once from MaskGR's hydra experiment config (`discrete_diffusion_train`). |
 | `data/<dataset>/` | `sequential.txt` and `sids/flan-t5-xl_rkmeans_4_256.pt` for beauty, toys, sports and yelp. |
-
-`tools/*.py` also contain options from experiments that the final model does not use (for example `--frozen_prior`, `--corrupt`, `--selfcond`). `scripts/run.sh` passes the exact arguments of the reported model.
 
 ## Data
 
@@ -79,8 +75,8 @@ P_DIFF=0.0 bash scripts/run.sh toys 7 runs_nodenoise
 
 - **Training length:** 8,000 steps for the Amazon datasets and 24,000 steps for Yelp. The Yelp length was chosen on Yelp validation; nothing else differs between datasets.
 - **Checkpoint selection:** validation every 2,000 steps, and `best.pt` is the step with the best validation Recall@10.
-- **Training time:** about 1.5–3 h for 8k steps on an A6000.
-- **Quick pipeline check (a few minutes):**
+- **Training time:** about 1.5–3 h for 8k steps on an A6000. Evaluation takes under a minute.
+- **Quick pipeline check (about a minute):**
 
   ```bash
   STEPS=40 EXTRA="--val_every 20 --bs 64 --accum 1" bash scripts/run.sh toys 7 runs_smoke
@@ -105,7 +101,7 @@ Ablations (Recall@10 / NDCG@10, same seeds):
 | w/o guidance (w = 0) | 0.0863 / 0.0519 | 0.0912 / 0.0569 | 0.0509 / 0.0297 |
 | w/o denoising (`P_DIFF=0.0`) | 0.0864 / 0.0523 | 0.0933 / 0.0594 | 0.0514 / 0.0304 |
 
-Training on GPU is not bit-deterministic (bf16 autocast and atomic adds). A rerun with the same seed can therefore differ by about ±0.001 Recall@10. Evaluating a fixed checkpoint is deterministic.
+The numbers above come from the research code this repository was extracted from. The extracted code computes the same objective and the same scores: on CPU in fp32, the training loss and every gradient of a batch, the validation scores and the guided test scores are bit-identical to the research code for the same weights and random state, and on GPU it reproduces the research code's evaluation of a trained checkpoint exactly. A run started from scratch is not bit-identical, for two reasons. The research code also created two unused item-embedding tables, so the random initial values of the prior's attention projections differ. In addition, GPU training is not bit-deterministic (bf16 autocast, atomic adds), so even the same code and seed varies by about ±0.001 Recall@10.
 
 ## License
 
